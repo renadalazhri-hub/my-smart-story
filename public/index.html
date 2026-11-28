@@ -1198,29 +1198,33 @@
       }, function(err){ clearTimeout(giveUpTimer); throw err; });
   }
 
-  /* ---------- Female Arabic voice for reading aloud ---------- */
+  /* ---------- Calm female Arabic voice for reading aloud ---------- */
   // Voices come from the visitor's device and their names differ per system, so pick by name:
-  // a known female Arabic voice first, then any Arabic voice of unknown gender, and only if the
-  // device has nothing but male voices, use one with a higher pitch so it sounds softer.
+  // a known female Arabic voice first (natural/neural ones before robotic ones), then any Arabic
+  // voice of unknown gender, and only if the device has nothing but male voices, a male one with a
+  // higher pitch so it sounds softer. Reading is slowed down and kept low-pitched to sound calm.
   var FEMALE_VOICE = /zariyah|hoda|salma|laila|layla|mouna|amina|fatima|mariam|sana|female|أنثى/i;
   var MALE_VOICE = /naayf|hamed|majed|maged|tarik|shakir|\bmale\b/i;
+  var NATURAL_VOICE = /natural|neural|online|enhanced|premium/i;
   function pickVoice(){
     var arabic = window.speechSynthesis.getVoices().filter(function(v){ return /^ar/i.test(v.lang); });
     var rank = function(v){
       var gender = FEMALE_VOICE.test(v.name) ? 0 : (MALE_VOICE.test(v.name) ? 2 : 1);
-      return gender * 2 + (/^ar-SA/i.test(v.lang) ? 0 : 1);
+      return gender * 4 + (NATURAL_VOICE.test(v.name) ? 0 : 2) + (/^ar-SA/i.test(v.lang) ? 0 : 1);
     };
     arabic.sort(function(a, b){ return rank(a) - rank(b); });
     return arabic[0] || null;
   }
-  window.mssFemaleVoice = function(utter){
+  window.mssFemaleVoice = function(utter, rate){
     utter.lang = 'ar-SA';
+    utter.rate = rate || 0.85;
+    utter.pitch = 0.95;
     if (!window.speechSynthesis) return;
     var voice = pickVoice();
     if (!voice) return;
     utter.voice = voice;
     utter.lang = voice.lang;
-    if (MALE_VOICE.test(voice.name) && !FEMALE_VOICE.test(voice.name)) utter.pitch = 1.35;
+    if (MALE_VOICE.test(voice.name) && !FEMALE_VOICE.test(voice.name)) utter.pitch = 1.3;
   };
   if (window.speechSynthesis){
     // Some browsers load the voice list late; asking early makes it ready by the first tap.
@@ -1248,8 +1252,7 @@
     try {
       window.speechSynthesis.cancel();
       var utter = new SpeechSynthesisUtterance(text);
-      window.mssFemaleVoice(utter);
-      utter.rate = 0.92;
+      window.mssFemaleVoice(utter, 0.85);
       utter.onend = function(){ stopSpeaking(); };
       utter.onerror = function(){ stopSpeaking(); };
       speaking = true;
@@ -1681,7 +1684,7 @@
     try{
       window.speechSynthesis.cancel();
       var u=new SpeechSynthesisUtterance(text.replace(/[\u{1F000}-\u{1FFFF}☀-➿️‍]/gu,''));
-      if(window.mssFemaleVoice)window.mssFemaleVoice(u);else u.lang='ar-SA';u.rate=.95;window.speechSynthesis.speak(u);
+      if(window.mssFemaleVoice)window.mssFemaleVoice(u,.9);else{u.lang='ar-SA';u.rate=.9;}window.speechSynthesis.speak(u);
     }catch(e){}
   }
   function hush(){
